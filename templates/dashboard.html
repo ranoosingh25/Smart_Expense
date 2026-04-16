@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard - Smart Expense</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="dashboard {{ user['theme'] if user else 'light' }}">
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="brand">💰Smart Expense Tracker</div>
+            <div class="profile-preview">
+                <img class="avatar" src="{{ url_for('static', filename='uploads/' ~ user['avatar']) if user['avatar'] else 'https://via.placeholder.com/80?text=User' }}" alt="Avatar" />
+                <div>
+                    <strong>{{ user['name'] }}</strong>
+                    <small>{{ user['email'] }}</small>
+                </div>
+            </div>
+            <nav>
+                <ul>
+                    <li class="active" data-panel="overview">🏠Overview</li>
+                    <li data-panel="add-expense">➕Add Expense</li>
+                    <li data-panel="history">📜History</li>
+                    <li data-panel="analytics">📊Analytics</li>
+                    <li data-panel="budget">⚠️Budget Alert</li>
+                    <li data-panel="report">📄Report</li>
+                    <li data-panel="profile">👤Profile</li>
+                    <li data-panel="settings">⚙️Settings</li>
+                    <li><a class="btn-logout" href="{{ url_for('logout') }}">🚪Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Welcome, {{ user['name'] }}</h1>
+                <small>Manage your finances smartly and securely</small>
+            </header>
+
+            <section id="overview" class="panel active">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                  {% if messages %}
+                    <div class="flash-container">
+                      {% for category, message in messages %}
+                        <span class="flash {{ category }}">{{ message }}</span>
+                      {% endfor %}
+                    </div>
+                  {% endif %}
+                {% endwith %}
+                <div class="stats-grid">
+                    <article class="stat-card income">
+                        <h3>Total Income</h3>
+                        <p>Rs.{{ '%.2f' | format(summary['income']) }}</p>
+                    </article>
+                    <article class="stat-card expense">
+                        <h3>Total Expenses</h3>
+                        <p>Rs.{{ '%.2f' | format(summary['expense']) }}</p>
+                    </article>
+                    <article class="stat-card balance">
+                        <h3>Balance</h3>
+                        <p>Rs.{{ '%.2f' | format(summary['balance']) }}</p>
+                    </article>
+                    <article class="stat-card budget">
+                        <h3>Budget</h3>
+                        <p>Rs.{{ '%.2f' | format(user['monthly_budget'] or 0) }}</p>
+                    </article>
+                </div>
+
+                <div class="box insights">
+                    <h2>Quick Insights</h2>
+                    <ul>
+                        <li>Expenses this month: <strong>Rs.{{ '%.2f' | format(monthly) }}</strong></li>
+                        <li>Top category: <strong>{{ (spend_data|sort(attribute='total', reverse=True)|first).category if spend_data else 'n/a' }}</strong></li>
+                        <li>Status: <strong>{{ 'Over budget' if monthly > (user['monthly_budget'] or 9999) else 'Within budget' }}</strong></li>
+                    </ul>
+                </div>
+
+                <div class="grid-2">
+                    <div class="box">
+                        <h2>Spending By Category</h2>
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                    <div class="box">
+                        <h2>Recent Transactions</h2>
+                        <table class="history-table">
+                            <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th></tr></thead>
+                            <tbody>
+                            {% for t in recent %}
+                                <tr>
+                                    <td>{{ t['date'] }}</td>
+                                    <td>{{ t['type'] }}</td>
+                                    <td>{{ t['category'] }}</td>
+                                    <td>{{ t['description'] }}</td>
+                                    <td class="{{ t['type'] }}">Rs.{{ '%.2f' | format(t['amount']) }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="5">No transactions yet</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section id="add-expense" class="panel">
+                <h2>Add Transaction</h2>
+                <form method="POST" action="{{ url_for('add_expense') }}" class="form-grid">
+                    <label>Type</label>
+                    <select name="type" required>
+                        <option value="expense">Expense</option>
+                        <option value="income">Income</option>
+                    </select>
+                    <label>Amount</label>
+                    <input type="number" step="0.01" name="amount" required />
+                    <label>Category</label>
+                    <input type="text" name="category" required />
+                    <label>Description</label>
+                    <input type="text" name="description" />
+                    <label>Date</label>
+                    <input type="date" name="date" value="{{ datetime.datetime.now().strftime('%Y-%m-%d') }}" required />
+                    <button class="btn btn-primary" type="submit">Save Transaction</button>
+                </form>
+            </section>
+
+            <section id="history" class="panel">
+                <h2>Advanced History</h2>
+                <div class="box">
+                    <table class="history-table fullwidth">
+                        <thead><tr><th>Date</th><th>Type</th><th>Category</th><th>Description</th><th>Amount</th><th>Actions</th></tr></thead>
+                        <tbody>
+                        {% for t in all_transactions %}
+                            <tr data-id="{{ t['id'] }}">
+                                <td>{{ t['date'] }}</td>
+                                <td>{{ t['type'] }}</td>
+                                <td>{{ t['category'] }}</td>
+                                <td>{{ t['description'] }}</td>
+                                <td class="{{ t['type'] }}">Rs.{{ '%.2f' | format(t['amount']) }}</td>
+                                <td>
+                                    <button class="btn btn-secondary btn-sm edit-btn" data-id="{{ t['id'] }}">Edit</button>
+                                    <button class="btn btn-danger btn-sm delete-btn" data-id="{{ t['id'] }}">Delete</button>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="6">No history entries yet</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="analytics" class="panel">
+                <h2>Analytics</h2>
+                <div class="form-grid">
+                    <a class="btn btn-primary" href="{{ url_for('monthly_category_report') }}">View Monthly Category Report</a>
+                </div>
+                <div class="grid-2">
+                    <div class="box">
+                        <h3>Spending by Category</h3>
+                        <canvas id="barChart"></canvas>
+                    </div>
+                    <div class="box">
+                        <h3>Spending Overview</h3>
+                        <canvas id="doughnutChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <section id="budget" class="panel">
+                <h2>Budget Alert</h2>
+                <form method="POST" action="{{ url_for('set_budget') }}" class="form-grid">
+                    <label>Monthly Budget</label>
+                    <input type="number" step="0.01" name="monthly_budget" value="{{ user['monthly_budget'] or 0 }}" />
+                    <button class="btn btn-primary" type="submit">Set Budget</button>
+                </form>
+                <div class="box">
+                    <p>Current spent this month: <strong>Rs.{{ '%.2f' | format(monthly) }}</strong></p>
+                    <p>Budget status: <strong>{{ 'Exceeded' if monthly > (user['monthly_budget'] or 999999) else 'Healthy' }}</strong></p>
+                </div>
+            </section>
+
+            <section id="report" class="panel">
+                <h2>Report</h2>
+                <div class="form-grid">
+                    <a class="btn btn-primary" href="{{ url_for('download_report') }}">Download CSV Report</a>
+                    <a class="btn btn-secondary" href="{{ url_for('send_report') }}">Send Report to Email</a>
+                </div>
+            </section>
+
+            <section id="profile" class="panel">
+                <h2>Profile</h2>
+                <form method="POST" action="{{ url_for('update_profile') }}" enctype="multipart/form-data" class="form-grid">
+                    <label>Name</label>
+                    <input type="text" name="name" value="{{ user['name'] }}" required />
+                    <label>Email</label>
+                    <input type="email" name="email" value="{{ user['email'] }}" required />
+                    <label>Avatar</label>
+                    <input type="file" name="avatar" accept="image/*" />
+                    <button class="btn btn-primary" type="submit">Update Profile</button>
+                </form>
+            </section>
+
+            <section id="settings" class="panel">
+                <h2>Settings</h2>
+                <form method="POST" action="{{ url_for('update_settings') }}" class="form-grid">
+                    <label>Theme</label>
+                    <select name="theme">
+                        <option value="light" {{ 'selected' if user['theme'] == 'light' }}>Light</option>
+                        <option value="dark" {{ 'selected' if user['theme'] == 'dark' }}>Dark</option>
+                    </select>
+                    <div></div>
+                    <button class="btn btn-primary" type="submit">Save Settings</button>
+                </form>
+            </section>
+        </main>
+    </div>
+
+    <script>
+        const panels = document.querySelectorAll('.panel');
+        const navItems = document.querySelectorAll('.sidebar nav ul li[data-panel]');
+
+        navItems.forEach(item => item.addEventListener('click', () => {
+            navItems.forEach(i => i.classList.remove('active'));
+            item.classList.add('active');
+            const px = item.dataset.panel;
+            panels.forEach(p => p.classList.toggle('active', p.id === px));
+        }));
+
+       const dataCategories = {{ spend_data|tojson }};
+
+        const labels = dataCategories.map(v => v.category);
+        const values = dataCategories.map(v => v.total);
+
+        const pieCanvas = document.getElementById('pieChart');
+        new Chart(pieCanvas, {
+            type: 'pie',
+            data: {
+                labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: ['#005F73', '#0A9396', '#94D2BD', '#EE9B00', '#CA6702', '#BB3E03'],
+                }]
+            }
+        });
+
+        const barCanvas = document.getElementById('barChart');
+        new Chart(barCanvas, {
+            type: 'bar',
+            data: {
+                labels,
+                datasets: [{
+                    label: 'Expense by category',
+                    data: values,
+                    backgroundColor: '#0A9396'
+                }]
+            },
+            options: {
+                scales: {
+                    y: { beginAtZero: true }
+                }
+            }
+        });
+
+        const doughnutCanvas = document.getElementById('doughnutChart');
+        new Chart(doughnutCanvas, {
+            type: 'doughnut',
+            data: {
+                labels: ['Income', 'Expense'],
+                datasets: [{
+                    data: [{{ summary['income'] }}, {{ summary['expense'] }}],
+                    backgroundColor: ['#005F73', '#BB3E03']
+                }]
+            }
+        });
+
+        // Handle edit and delete buttons
+        document.querySelectorAll('.edit-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const transactionId = this.dataset.id;
+                window.location.href = `/edit-transaction/${transactionId}`;
+            });
+        });
+
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const transactionId = this.dataset.id;
+                if (confirm('Are you sure you want to delete this transaction?')) {
+                    fetch(`/delete-transaction/${transactionId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        }
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            alert('Transaction deleted successfully.');
+                            location.reload();
+                        } else {
+                            alert('Error deleting transaction: ' + data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('Error deleting transaction.');
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

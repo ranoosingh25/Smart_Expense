@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Reset Password - Smart Expense</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="page-auth">
+    <div class="auth-card small">
+        <h2>Reset Password</h2>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-container">
+              {% for category, message in messages %}
+                <span class="flash {{ category }}">{{ message }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        <form method="POST" action="{{ url_for('reset_password', token=token) }}">
+            <label>Email</label>
+            <input type="email" name="email" required />
+            <label>New Password</label>
+            <input type="password" name="password" required />
+            <label>Confirm Password</label>
+            <input type="password" name="confirm" required />
+            <button class="btn btn-primary" type="submit">Update Password</button>
+        </form>
+        <div class="auth-links">
+            <a href="{{ url_for('login') }}">Back to Login</a>
+        </div>
+    </div>
+</body>
+</html>

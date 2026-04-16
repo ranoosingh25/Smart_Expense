@@ -1,0 +1,8 @@
+Date,Type,Category,Description,Amount
+2026-04-01,expense,education,,3000.0
+2026-04-01,income,salary,,5000.0
+2026-03-31,income,other,,10000.0
+2026-03-31,expense,food,,2000.0
+2026-03-31,expense,transport,,3000.0
+2026-03-31,expense,health,,3000.0
+2026-03-31,expense,education,,3000.0

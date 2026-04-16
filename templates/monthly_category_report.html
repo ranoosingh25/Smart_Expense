@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Monthly Category Report - Smart Expense</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body class="dashboard {{ user['theme'] if user else 'light' }}">
+    <div class="layout">
+        <aside class="sidebar">
+            <div class="brand">SmartExpense</div>
+            <div class="profile-preview">
+                <img class="avatar" src="{{ url_for('static', filename='uploads/' ~ user['avatar']) if user['avatar'] else 'https://via.placeholder.com/80?text=User' }}" alt="Avatar" />
+                <div>
+                    <strong>{{ user['name'] }}</strong>
+                    <small>{{ user['email'] }}</small>
+                </div>
+            </div>
+            <nav>
+                <ul>
+                    <li><a href="{{ url_for('dashboard') }}">Dashboard</a></li>
+                    <li class="active">Monthly Category Report</li>
+                    <li><a class="btn-logout" href="{{ url_for('logout') }}">Logout</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <h1>Monthly Category Report</h1>
+                <small>Expenses distinguished by month and category</small>
+            </header>
+
+            <section class="panel active">
+                <div class="box">
+                    <table class="history-table fullwidth">
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                {% for cat in categories %}
+                                <th>{{ cat }}</th>
+                                {% endfor %}
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        {% for month in months %}
+                            <tr>
+                                <td>{{ month }}</td>
+                                {% for cat in categories %}
+                                {% set cat_val = data[month].get(cat, 0) %}
+                                <td>
+                                    {% if cat_val > 0 %}
+                                        Rs.{{ '%.2f' | format(cat_val) }}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                {% endfor %}
+                                <td><strong>Rs.{{ '%.2f' | format(row_totals[month]) }}</strong></td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
